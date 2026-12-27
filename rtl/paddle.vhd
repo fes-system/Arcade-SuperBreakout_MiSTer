@@ -43,8 +43,10 @@ signal sense1_int	: std_logic;
 signal sense2_int	: std_logic;
 signal comp1_n: std_logic;
 signal ramp: integer range 0 to 100000;
-signal position: integer range 0 to 160000;
-signal pad_pos: integer range 400 to 2500;
+-- FES: match the decoder's output range and include the full analog range.
+constant encoder_positions : integer := 2000;
+signal position: integer range 0 to encoder_positions-1;
+signal pad_pos: integer range 250 to 2500;
 
 
 begin
@@ -86,7 +88,7 @@ pad_pos <= (position + 500) when ana = x"00" else (250 + to_integer(unsigned(Ana
 -- will be necessary to adjust values for other encoders
 encoder: entity work.quadrature_decoder
 	generic map(
-		positions => 2000, 		--size of the position counter (i.e. number of positions counted)
+		positions => encoder_positions, 		--size of the position counter (i.e. number of positions counted)
 		debounce_time => 500, 	--number of clock cycles required to register a new position = debounce_time + 2
 		set_origin_debounce_time => 50_000)	--number of clock cycles required to register a new set_origin_n value = set_origin_debounce_time + 2
 	port map(

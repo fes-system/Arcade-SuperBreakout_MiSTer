@@ -227,7 +227,8 @@ end process;
 
 -- Program ROMs
 -- Note that Super Breakout only uses three ROMs, there is no ROM 1
-C1 : work.dpram generic map (11,8)
+-- FES: instantiate the inferred RAM as a VHDL entity.
+C1 : entity work.dpram generic map (11,8)
 port map
 (
 	clock_a   => clk12,
@@ -240,7 +241,8 @@ port map
 	q_b       => rom2_dout
 );
 
-D1 : work.dpram generic map (11,8)
+-- FES: instantiate the inferred RAM as a VHDL entity.
+D1 : entity work.dpram generic map (11,8)
 port map
 (
 	clock_a   => clk12,
@@ -253,7 +255,8 @@ port map
 	q_b       => rom3_dout
 );
 
-E1 : work.dpram generic map (11,8)
+-- FES: instantiate the inferred RAM as a VHDL entity.
+E1 : entity work.dpram generic map (11,8)
 port map
 (
 	clock_a   => clk12,
@@ -281,9 +284,10 @@ end process;
 -- RAM 
 -- The original hardware multiplexes access to the RAM between the CPU and video hardware depending on the state of
 -- the phi2 clock. In the FPGA it's easier to use dual-ported RAM which is less dependent on precise timing.
-RAM: work.dpram generic map (10,8)
+-- FES: instantiate the inferred RAM as a VHDL entity.
+RAM: entity work.dpram generic map (10,8)
 port map(
--- CPU side	
+-- CPU side
 	clock_a => clk6,
 	address_a => Adr(9 downto 0),
 	wren_a => ram_we,
@@ -293,8 +297,6 @@ port map(
 -- Video side
 	clock_b => clk6,
 	address_b => Vram_addr,
-	wren_b => '0',
-	data_b => x"FF",
 	q_b => Vram_dout
 	);
 
@@ -324,7 +326,8 @@ end process;
 --	address => A(13 downto 9),
 --	q => addec_bus
 --	);
-E2 : work.dpram generic map (5,8)
+-- FES: instantiate the inferred RAM as a VHDL entity.
+E2 : entity work.dpram generic map (5,8)
 port map
 (
 	clock_a   => clk12,

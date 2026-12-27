@@ -84,7 +84,8 @@ char_addr <= display(5 downto 0) & V4 & V2 & V1;
 
 
 -- Background character PROMs, these are each 4 bits wide
-R4 : work.dpram generic map (9,4)
+-- FES: instantiate the inferred RAM as a VHDL entity.
+R4 : entity work.dpram generic map (9,4)
 port map
 (
 	clock_a   => clk12,
@@ -94,10 +95,11 @@ port map
 
 	clock_b   => clk6,
 	address_b => char_addr,
-	q_b       => char_data(3 downto 0) 
+	q_b       => char_data(3 downto 0)
 );
 
-P4 : work.dpram generic map (9,4)
+-- FES: instantiate the inferred RAM as a VHDL entity.
+P4 : entity work.dpram generic map (9,4)
 port map
 (
 	clock_a   => clk12,
@@ -107,7 +109,7 @@ port map
 
 	clock_b   => clk6,
 	address_b => char_addr,
-	q_b       => char_data(7 downto 4) 
+	q_b       => char_data(7 downto 4)
 );
 
 

@@ -116,7 +116,8 @@ end process;
 --		address => sync_reg(3) & V128 & V64 & V16 & V8 & V4 & V2 & V1,
 --		q => sync_bus
 --		);
-M2 : work.dpram generic map (8,4)
+-- FES: instantiate the inferred RAM as a VHDL entity.
+M2 : entity work.dpram generic map (8,4)
 port map
 (
 	clock_a   => clk_12,
@@ -126,7 +127,7 @@ port map
 
 	clock_b   => clk_12,
 	address_b => sync_reg(3) & V128 & V64 & V16 & V8 & V4 & V2 & V1,
-	q_b       => sync_bus 
+	q_b       => sync_bus
 );
 -- Register fed by the sync PROM, in the original hardware this also creates the complements of these signals
 sync_register: process(hsync_int)
