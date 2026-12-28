@@ -30,7 +30,7 @@ port(
 	Timer_Reset_n	: in  std_logic;
 	IntAck_n			: in  std_logic;
 	IO_wr				: out std_logic;
-	PHI2_O			: out std_logic;
+	PHI2_O, ce_phi2 : out std_logic;
 	Display			: out	std_logic_vector(7 downto 0);
 	IO_Adr			: out std_logic_vector(9 downto 0);
 	Inputs			: in	std_logic_vector(1 downto 0);
@@ -51,7 +51,9 @@ architecture rtl of CPU_mem is
 
 signal cpu_clk			: std_logic;
 signal PHI1				: std_logic;
-signal PHI2				: std_logic;
+signal PHI2 : std_logic;
+signal previous_phi1, previous_phi2 : std_logic := '0';
+signal ce_phi1 : std_logic;
 signal Q5				: std_logic;
 signal Q6				: std_logic;
 signal A7_2				: std_logic;
@@ -150,10 +152,10 @@ V128 <= VCount(7);
 
 CPU: entity work.T65
 port map(
-		Enable => '1',
+		Enable => ce_phi1,
 		Mode => "00",
 		Res_n => CPU_reset_n,
-		Clk => phi1,
+		Clk => cpu_clk,
 		Rdy => '1',
 		Abort_n => '1',
 		IRQ_n => IRQ_n,
@@ -199,6 +201,18 @@ end process;
 
 PHI2 <= (not PHI1);
 PHI2_O <= PHI2;
+
+-- FES: sample after the master-edge RAM updates when a CPU phase rises.
+cpu_clk <= not clk12;
+ce_phi1 <= PHI1 and not previous_phi1;
+ce_phi2 <= PHI2 and not previous_phi2;
+phase_history: process(clk12)
+begin
+    if falling_edge(clk12) then
+        previous_phi1 <= PHI1;
+        previous_phi2 <= PHI2;
+    end if;
+end process;
 
 -- IRQ, M9
 CPU_IRQ: process(V16, INTACK_n)
@@ -309,9 +323,9 @@ Vram_addr <= (V128 or H256_n) & (V64 or H256_n) & (V32 or H256_n) & (V16 and H25
 ram_we <= (not Write_n) and (not Display_n) and Phi2;
 	
 -- Rising edge of phi2 clock latches inverted output of VRAM data bus. This is not strictly necessary with the dual ported RAM	
-F5: process(phi2)
+F5: process(clk12, ce_phi2)
 begin
-	if rising_edge(phi2) then
+	if falling_edge(clk12) and ce_phi2 = '1' then
 		display <= not Vram_dout;
 	end if;
 end process;

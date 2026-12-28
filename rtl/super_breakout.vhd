@@ -67,6 +67,7 @@ architecture rtl of super_breakout is
 
 --signal clk_12			: std_logic;
 signal clk_6			: std_logic;
+signal ce_phi2 : std_logic;
 signal phi2				: std_logic;
 
 
@@ -267,7 +268,7 @@ Ball_motion: entity work.motion
 port map(
         clk12 => clk_12,
 		Clk6 => clk_6,
-		PHI2 => phi2,
+		PHI2 => phi2, ce_phi2 => ce_phi2,
 		Display => Display,
 		H256_s => H256_s,
 		VCount => VCount,
@@ -314,7 +315,7 @@ port map(
 		Timer_Reset_n => Timer_Reset_n,
 		IntAck_n => IntAck_n,
 		IO_wr => IO_wr,
-		Phi2_o => Phi2,
+		Phi2_o => Phi2, ce_phi2 => ce_phi2,
 		Display => Display,
 		IO_Adr => Adr,
 		Inputs => Inputs,

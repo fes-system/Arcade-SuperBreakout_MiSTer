@@ -311,8 +311,10 @@ begin
       Res_n_i <= '0';
       Res_n_d <= '0';
     elsif Clk'event and Clk = '1' then
-      Res_n_i <= Res_n_d;
-      Res_n_d <= '1';
+      if Enable = '1' then
+        Res_n_i <= Res_n_d;
+        Res_n_d <= '1';
+      end if;
     end if;
   end process;
 

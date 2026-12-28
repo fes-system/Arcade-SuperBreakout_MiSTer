@@ -22,7 +22,7 @@ use IEEE.STD_LOGIC_UNSIGNED.all;
 entity motion is 
 port(		
 			Clk6, Clk12 : in std_logic; -- 6MHz on schematic
-			Phi2		: in  std_logic;
+			Phi2, ce_phi2 : in std_logic;
 			Display		: in  std_logic_vector(7 downto 0);
 			H256_s		: in  std_logic; -- 256H* on schematic
 			VCount		: in  std_logic_vector(7 downto 0);
@@ -121,9 +121,9 @@ LM4_sum <= Display + VCount; -- Binary adder and wide NAND gate forms the motion
 N4_8 <= not(LM4_sum(7) and LM4_sum(6) and LM4_sum(5) and LM4_sum(4) and H256_n and H64 and H8);
 
 -- D type latches in L5 and M9 clocked by phi2
-L5: process(phi2, N4_8, LM4_sum(3 downto 0))
+L5: process(clk12, ce_phi2, N4_8, LM4_sum(3 downto 0))
 begin
-	if rising_edge(phi2) then
+	if falling_edge(clk12) and ce_phi2 = '1' then
 		L5_reg <= N4_8 & LM4_sum(3 downto 0);
 	end if;
 end process;
