@@ -21,7 +21,7 @@ use IEEE.STD_LOGIC_UNSIGNED.all;
 
 entity motion is 
 port(		
-			Clk6		: in  std_logic; -- 6MHz on schematic
+			Clk6, Clk12 : in std_logic; -- 6MHz on schematic
 			Phi2		: in  std_logic;
 			Display		: in  std_logic_vector(7 downto 0);
 			H256_s		: in  std_logic; -- 256H* on schematic
@@ -87,6 +87,8 @@ signal K8_out		: std_logic_vector(9 downto 0) := (others => '0');
 signal D7_in		: std_logic_vector(3 downto 0) := (others => '0');
 signal D7_out		: std_logic_vector(9 downto 0) := (others => '0');
 
+-- FES: capture the pre-pixel inhibition state for the shift edge.
+signal inhibit_before : std_logic_vector(3 downto 1);
 signal Ball1_Hpos	: std_logic_vector(7 downto 0) := (others => '0');
 signal Ball2_Hpos	: std_logic_vector(7 downto 0) := (others => '0');
 signal Ball3_Hpos	: std_logic_vector(7 downto 0) := (others => '0');
@@ -100,6 +102,12 @@ signal Vid		: std_logic_vector(7 downto 0) := (others => '0');
 
 begin
 phi0 <= phi2;
+capture_inhibit: process(clk12)
+begin
+    if rising_edge(clk12) then
+        inhibit_before <= Ball3_Inh & Ball2_Inh & Ball1_Inh;
+    end if;
+end process;
 
 H4 <= Hcount(2);
 H8 <= Hcount(3);
@@ -199,15 +207,19 @@ A <= Ball1_Hpos(4);
 Ball1_Inh <= not(A and B and C and D);
 
 -- Ball 1 video shift register
-N7: process(clk6, Ball1_Inh, LDV1A_n, Vid)
+N7: process(clk12)
+    variable previous_load : std_logic := '1';
 begin
-	if LDV1A_n = '0' then
-			Ball1_reg <= Vid; -- Preload the register with a line from the motion object PROM
-	elsif rising_edge(clk6) then
-		if Ball1_Inh = '0' then
-			Ball1_reg <= '0' & Ball1_reg(7 downto 1);
-		end if;
-	end if;
+    -- The PROM and decoder update on the pixel edge. Capture the byte
+    -- selected immediately before or after that edge on the falling edge.
+    if falling_edge(clk12) then
+        if LDV1A_n = '0' or previous_load = '0' then
+            Ball1_reg <= Vid;
+        elsif clk6 = '1' and inhibit_before(1) = '0' then
+            Ball1_reg <= '0' & Ball1_reg(7 downto 1);
+        end if;
+        previous_load := LDV1A_n;
+    end if;
 end process;
 Ball1_n <= not Ball1_reg(0);
 
@@ -231,15 +243,19 @@ E <= Ball2_Hpos(4);
 Ball2_Inh <= not(E and F and H and J);
 
 -- Ball 2 video shift register
-L7: process(clk6, Ball2_Inh, LDV2A_n, Vid)
+L7: process(clk12)
+    variable previous_load : std_logic := '1';
 begin
-	if LDV2A_n = '0' then
-			Ball2_reg <= Vid; -- Preload the register with a line from the motion object PROM
-	elsif rising_edge(clk6) then
-		if Ball2_Inh = '0' then
-			Ball2_reg <= '0' & Ball2_reg(7 downto 1);
-		end if;
-	end if;
+    -- The PROM and decoder update on the pixel edge. Capture the byte
+    -- selected immediately before or after that edge on the falling edge.
+    if falling_edge(clk12) then
+        if LDV2A_n = '0' or previous_load = '0' then
+            Ball2_reg <= Vid;
+        elsif clk6 = '1' and inhibit_before(2) = '0' then
+            Ball2_reg <= '0' & Ball2_reg(7 downto 1);
+        end if;
+        previous_load := LDV2A_n;
+    end if;
 end process;
 Ball2_n <= not Ball2_reg(0);
 
@@ -263,15 +279,19 @@ K <= Ball3_Hpos(4);
 Ball3_Inh <= not(K and L and M and N);
 
 -- Ball 3 video shift register
-J7: process(clk6, Ball3_Inh, LDV3A_n, Vid)
+J7: process(clk12)
+    variable previous_load : std_logic := '1';
 begin
-	if LDV3A_n = '0' then
-			Ball3_reg <= Vid; -- Preload the register with a line from the motion object PROM
-	elsif rising_edge(clk6) then
-		if Ball3_Inh = '0' then
-			Ball3_reg <= '0' & Ball3_reg(7 downto 1);
-		end if;
-	end if;
+    -- The PROM and decoder update on the pixel edge. Capture the byte
+    -- selected immediately before or after that edge on the falling edge.
+    if falling_edge(clk12) then
+        if LDV3A_n = '0' or previous_load = '0' then
+            Ball3_reg <= Vid;
+        elsif clk6 = '1' and inhibit_before(3) = '0' then
+            Ball3_reg <= '0' & Ball3_reg(7 downto 1);
+        end if;
+        previous_load := LDV3A_n;
+    end if;
 end process;
 Ball3_n <= not Ball3_reg(0);
 

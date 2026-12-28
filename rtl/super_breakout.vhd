@@ -265,6 +265,7 @@ port map(
 	
 Ball_motion: entity work.motion
 port map(
+        clk12 => clk_12,
 		Clk6 => clk_6,
 		PHI2 => phi2,
 		Display => Display,
