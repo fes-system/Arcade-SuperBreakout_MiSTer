@@ -96,16 +96,28 @@ begin
 	end if;
 end process;
 
--- Vertical counter is 8 bits, clocked by the rising edge of H256 at the end of each horizontal line
-V_count: process(hsync_int)
+-- FES: derive line and blanking events from the master counter.
+raster_edges: process(clk_12)
 begin
-	if rising_edge(Hsync_int) then
-		if vreset_n = '0' then
-			v_counter <= (others => '0');
-		else
-			v_counter <= v_counter + '1';
-		end if;
-	end if;
+    if rising_edge(clk_12) then
+        if h_counter = "0111111111" then
+            hblank_int <= '0';
+            hsync_int <= '0';
+        elsif h_counter(6 downto 0) = "0111111" then
+            hblank_int <= not (h_counter(9) or h_counter(7));
+        end if;
+        if h_counter(4 downto 0) = "01111" then
+            hsync_int <= hblank_int and h_counter(6);
+        end if;
+        if h_counter(6 downto 0) = "1001111" and hblank_int = '1' then
+            sync_reg <= sync_bus;
+            if vreset_n = '0' then
+                v_counter <= (others => '0');
+            else
+                v_counter <= v_counter + '1';
+            end if;
+        end if;
+    end if;
 end process;
 
 -- Many Atari raster games use a 256 x 4 bit prom to decode vertical sync signals
@@ -129,14 +141,6 @@ port map
 	address_b => sync_reg(3) & V128 & V64 & V16 & V8 & V4 & V2 & V1,
 	q_b       => sync_bus
 );
--- Register fed by the sync PROM, in the original hardware this also creates the complements of these signals
-sync_register: process(hsync_int)
-begin
-	if rising_edge(hsync_int) then
-		sync_reg <= sync_bus;
-	end if;
-end process;
-
 -- Outputs of sync PROM
 vblank_s <= sync_reg(3);
 vblank_n_s <= not sync_reg(3);
@@ -144,29 +148,6 @@ vreset <= sync_reg(2);
 vreset_n <= not sync_reg(2);
 vblank <= sync_reg(1);
 vsync <= sync_reg(0);
-
--- A pair of D type flip-flops that generate the Hsync signal
-R1_a: process(H256_n, H32)
-begin	
-	if H256_n = '0' then	
-		hblank_int <= '0';
-	else
-		if rising_edge(H32) then
-			hblank_int <= not H64;
-		end if;
-	end if;
-end process;
-
-R1_b: process(hblank_int, H8) 
-begin
-	if hblank_int = '0' then
-		hsync_int <= '0';
-	else
-		if rising_edge(H8) then
-			hsync_int <= H32;
-		end if;
-	end if;
-end process;
 
 -- Assign various signals
 --hcolor <= h_counter(7 downto 1) & '0';
