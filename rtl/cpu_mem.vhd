@@ -53,6 +53,7 @@ signal cpu_clk			: std_logic;
 signal PHI1				: std_logic;
 signal PHI2 : std_logic;
 signal previous_phi1, previous_phi2 : std_logic := '0';
+signal previous_v16, previous_h128, previous_sync1 : std_logic := '0';
 signal ce_phi1 : std_logic;
 signal Q5				: std_logic;
 signal Q6				: std_logic;
@@ -211,21 +212,24 @@ begin
     if falling_edge(clk12) then
         previous_phi1 <= PHI1;
         previous_phi2 <= PHI2;
+        previous_v16 <= V16;
+        previous_h128 <= H128;
+        previous_sync1 <= Sync1_n;
     end if;
 end process;
 
 -- IRQ, M9
-CPU_IRQ: process(V16, INTACK_n)
+-- FES: sample the vertical edge after the raster counter advances.
+CPU_IRQ: process(clk12, IntAck_n)
 begin
-	if INTACK_n = '1' then -- asynchronous preset
-		if rising_edge(V16) then
-			IRQ_n <= '0';
-		end if;
-	else
-		IRQ_n <= '1';
-	end if;
+    if IntAck_n /= '1' then
+        IRQ_n <= '1';
+    elsif falling_edge(clk12) then
+        if V16 = '1' and previous_v16 = '0' then
+            IRQ_n <= '0';
+        end if;
+    end if;
 end process;
-		
 
 A8_6 <= not(RnW and PHI2 and H4 and WRITE_n);
 A7: process(clk12, A8_6) -- Shift register chain of 4 DFF's clocked by clk12, creates a delayed WRITE_n
@@ -403,22 +407,27 @@ IO_wr <= (D2_out(9) or WRITE_n); -- IO_wr comes from P3_8
 
 
 
-J6: process(H128, Hsync_n, Sync1_n, Sync2_n, J6_9)
+-- FES: capture both decoder edges after the master-edge updates.
+J6_5_reg: process(clk12, Hsync_n)
 begin
-	if Hsync_n = '0' then -- asynchronous clear
-		J6_5 <= '0';
-	elsif rising_edge(H128) then
-		J6_5 <= '1';
-	end if;
-	
-	if rising_edge(Sync1_n) then
-		J6_9 <= J6_5;
-	end if;
-   if sync2_n = '0' then
-		D7 <= J6_9;
-	else
-		D7 <= '1';
-	end if;
+    if Hsync_n = '0' then
+        J6_5 <= '0';
+    elsif falling_edge(clk12) then
+        if H128 = '1' and previous_h128 = '0' then
+            J6_5 <= '1';
+        end if;
+    end if;
 end process;
-	
+
+J6_9_reg: process(clk12)
+begin
+    if falling_edge(clk12) then
+        if Sync1_n = '1' and previous_sync1 = '0' then
+            J6_9 <= J6_5;
+        end if;
+    end if;
+end process;
+
+D7 <= J6_9 when Sync2_n = '0' else '1';
+
 end rtl;
