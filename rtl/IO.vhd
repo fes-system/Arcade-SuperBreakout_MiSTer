@@ -109,6 +109,7 @@ begin
 			when "01" => J9_out <= "11011101";
 			when "10" => J9_out <= "10111011";
 			when "11" => J9_out <= "01110111";
+			when others => J9_out <= (others => '1'); -- FES: deselect for non-binary addresses.
 			end case;
 	end if;
 end process;

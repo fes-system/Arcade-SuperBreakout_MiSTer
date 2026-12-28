@@ -1,0 +1,29 @@
+# FES DE25 MiSTer port (ADR 0011).
+version = 1
+core_id = "mister.superbreakout"
+project = "Arcade-SuperBreakout"
+system = "arcade"
+family_id = "arcade"
+label = "Super Breakout (arcade)"
+description = "Super Breakout arcade hardware for MiSTer. Requires an MRA file and the matching MAME ROM set."
+core_class = "arcade"
+standing = "experimental"
+upstream_repo = "https://github.com/MiSTer-devel/Arcade-SuperBreakout_MiSTer"
+mirror_branch = "master"
+credits = [
+  "James Sweet (hardware model)",
+  "Alan Steremberg (MiSTer port)",
+  "Daniel Wallner (T65 CPU) and the MiSTer-devel contributors"
+]
+interfaces = [{ id = "fes.mister-shell", major = 1, minor = 9 }, { id = "fes.gamepad.analog", major = 1, minor = 0 }]
+
+[media_profile]
+extensions = [".mra"]
+requires_media = true
+supports_saves = false
+
+[presentation]
+family_label = "Arcade"
+
+[licence]
+default = "GPL-3.0-only"  # Upstream LICENSE, for files without a licence header.

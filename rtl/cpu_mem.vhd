@@ -30,7 +30,7 @@ port(
 	Timer_Reset_n	: in  std_logic;
 	IntAck_n			: in  std_logic;
 	IO_wr				: out std_logic;
-	PHI2_O			: out std_logic;
+	PHI2_O, ce_phi2 : out std_logic;
 	Display			: out	std_logic_vector(7 downto 0);
 	IO_Adr			: out std_logic_vector(9 downto 0);
 	Inputs			: in	std_logic_vector(1 downto 0);
@@ -51,7 +51,10 @@ architecture rtl of CPU_mem is
 
 signal cpu_clk			: std_logic;
 signal PHI1				: std_logic;
-signal PHI2				: std_logic;
+signal PHI2 : std_logic;
+signal previous_phi1, previous_phi2 : std_logic := '0';
+signal previous_v16, previous_h128, previous_sync1 : std_logic := '0';
+signal ce_phi1 : std_logic;
 signal Q5				: std_logic;
 signal Q6				: std_logic;
 signal A7_2				: std_logic;
@@ -150,10 +153,10 @@ V128 <= VCount(7);
 
 CPU: entity work.T65
 port map(
-		Enable => '1',
+		Enable => ce_phi1,
 		Mode => "00",
 		Res_n => CPU_reset_n,
-		Clk => phi1,
+		Clk => cpu_clk,
 		Rdy => '1',
 		Abort_n => '1',
 		IRQ_n => IRQ_n,
@@ -200,18 +203,33 @@ end process;
 PHI2 <= (not PHI1);
 PHI2_O <= PHI2;
 
--- IRQ, M9
-CPU_IRQ: process(V16, INTACK_n)
+-- FES: sample after the master-edge RAM updates when a CPU phase rises.
+cpu_clk <= not clk12;
+ce_phi1 <= PHI1 and not previous_phi1;
+ce_phi2 <= PHI2 and not previous_phi2;
+phase_history: process(clk12)
 begin
-	if INTACK_n = '1' then -- asynchronous preset
-		if rising_edge(V16) then
-			IRQ_n <= '0';
-		end if;
-	else
-		IRQ_n <= '1';
-	end if;
+    if falling_edge(clk12) then
+        previous_phi1 <= PHI1;
+        previous_phi2 <= PHI2;
+        previous_v16 <= V16;
+        previous_h128 <= H128;
+        previous_sync1 <= Sync1_n;
+    end if;
 end process;
-		
+
+-- IRQ, M9
+-- FES: sample the vertical edge after the raster counter advances.
+CPU_IRQ: process(clk12, IntAck_n)
+begin
+    if IntAck_n /= '1' then
+        IRQ_n <= '1';
+    elsif falling_edge(clk12) then
+        if V16 = '1' and previous_v16 = '0' then
+            IRQ_n <= '0';
+        end if;
+    end if;
+end process;
 
 A8_6 <= not(RnW and PHI2 and H4 and WRITE_n);
 A7: process(clk12, A8_6) -- Shift register chain of 4 DFF's clocked by clk12, creates a delayed WRITE_n
@@ -227,7 +245,8 @@ end process;
 
 -- Program ROMs
 -- Note that Super Breakout only uses three ROMs, there is no ROM 1
-C1 : work.dpram generic map (11,8)
+-- FES: instantiate the inferred RAM as a VHDL entity.
+C1 : entity work.dpram generic map (11,8)
 port map
 (
 	clock_a   => clk12,
@@ -240,7 +259,8 @@ port map
 	q_b       => rom2_dout
 );
 
-D1 : work.dpram generic map (11,8)
+-- FES: instantiate the inferred RAM as a VHDL entity.
+D1 : entity work.dpram generic map (11,8)
 port map
 (
 	clock_a   => clk12,
@@ -253,7 +273,8 @@ port map
 	q_b       => rom3_dout
 );
 
-E1 : work.dpram generic map (11,8)
+-- FES: instantiate the inferred RAM as a VHDL entity.
+E1 : entity work.dpram generic map (11,8)
 port map
 (
 	clock_a   => clk12,
@@ -281,9 +302,10 @@ end process;
 -- RAM 
 -- The original hardware multiplexes access to the RAM between the CPU and video hardware depending on the state of
 -- the phi2 clock. In the FPGA it's easier to use dual-ported RAM which is less dependent on precise timing.
-RAM: work.dpram generic map (10,8)
+-- FES: instantiate the inferred RAM as a VHDL entity.
+RAM: entity work.dpram generic map (10,8)
 port map(
--- CPU side	
+-- CPU side
 	clock_a => clk6,
 	address_a => Adr(9 downto 0),
 	wren_a => ram_we,
@@ -293,8 +315,6 @@ port map(
 -- Video side
 	clock_b => clk6,
 	address_b => Vram_addr,
-	wren_b => '0',
-	data_b => x"FF",
 	q_b => Vram_dout
 	);
 
@@ -307,9 +327,9 @@ Vram_addr <= (V128 or H256_n) & (V64 or H256_n) & (V32 or H256_n) & (V16 and H25
 ram_we <= (not Write_n) and (not Display_n) and Phi2;
 	
 -- Rising edge of phi2 clock latches inverted output of VRAM data bus. This is not strictly necessary with the dual ported RAM	
-F5: process(phi2)
+F5: process(clk12, ce_phi2)
 begin
-	if rising_edge(phi2) then
+	if falling_edge(clk12) and ce_phi2 = '1' then
 		display <= not Vram_dout;
 	end if;
 end process;
@@ -324,7 +344,8 @@ end process;
 --	address => A(13 downto 9),
 --	q => addec_bus
 --	);
-E2 : work.dpram generic map (5,8)
+-- FES: instantiate the inferred RAM as a VHDL entity.
+E2 : entity work.dpram generic map (5,8)
 port map
 (
 	clock_a   => clk12,
@@ -386,22 +407,27 @@ IO_wr <= (D2_out(9) or WRITE_n); -- IO_wr comes from P3_8
 
 
 
-J6: process(H128, Hsync_n, Sync1_n, Sync2_n, J6_9)
+-- FES: capture both decoder edges after the master-edge updates.
+J6_5_reg: process(clk12, Hsync_n)
 begin
-	if Hsync_n = '0' then -- asynchronous clear
-		J6_5 <= '0';
-	elsif rising_edge(H128) then
-		J6_5 <= '1';
-	end if;
-	
-	if rising_edge(Sync1_n) then
-		J6_9 <= J6_5;
-	end if;
-   if sync2_n = '0' then
-		D7 <= J6_9;
-	else
-		D7 <= '1';
-	end if;
+    if Hsync_n = '0' then
+        J6_5 <= '0';
+    elsif falling_edge(clk12) then
+        if H128 = '1' and previous_h128 = '0' then
+            J6_5 <= '1';
+        end if;
+    end if;
 end process;
-	
+
+J6_9_reg: process(clk12)
+begin
+    if falling_edge(clk12) then
+        if Sync1_n = '1' and previous_sync1 = '0' then
+            J6_9 <= J6_5;
+        end if;
+    end if;
+end process;
+
+D7 <= J6_9 when Sync2_n = '0' else '1';
+
 end rtl;

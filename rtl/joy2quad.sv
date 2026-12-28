@@ -28,8 +28,10 @@ module joy2quad
 
 reg [3:0] state = 0;
 
+// FES: Quartus Pro reinitializes a block-local counter on every edge.
+reg [31:0] count = 0;
+
 always @(posedge CLK) begin
-	reg [31:0] count = 0;
 	if (count >0) count=count-1;
 	else begin
 		count=clkdiv;
